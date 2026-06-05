@@ -101,7 +101,6 @@ for seed in "${seeds[@]}"; do
                 if [ $((config_number % SLURM_ARRAY_TASK_COUNT)) -eq "${SLURM_ARRAY_TASK_ID}" ];then
                     echo "TASK number ${SLURM_ARRAY_TASK_ID} of ${SLURM_ARRAY_TASK_COUNT} is responsible for configuration number ${config_number}."
                     build_cmd "${run_cmd}" "$seed" "$env" "$alg" "$critic_type" cmd
-
                     if [ -n "${dry_run}" ]; then
                         echo "${cmd[*]}"
                     else
