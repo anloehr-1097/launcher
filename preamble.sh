@@ -36,7 +36,7 @@ function setup_python(){
 
     elif [ "$pm" == "uv" ] || [ -z "$pm" ];then 
         log_error_or_info "Using uv environment." "INFO"
-        if [ ! -x uv ];then
+        if ! command -v uv >/dev/null 2>&1; then
             log_error_or_info "uv not available. Exiting." "ERROR"
         fi
         run_cmd="uv run python"

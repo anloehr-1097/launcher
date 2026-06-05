@@ -34,7 +34,7 @@ fi
 
 
 # Configurable "at compile time"
-HOSTNAMES=("Horeka" "Markov")
+HOSTNAMES=("Horeka" "local")
 PACKAGE_MANAGERS=("uv" "conda")
 HOREKA_PARTITIONS=("dev_accelerated" "accelerated")
 
@@ -85,41 +85,70 @@ function ignore_cmdline_opt() {
 }
 
 function common_sbatch_opts() {
-    # Add common SBATCH options to 'sbatch' command invocation, IF
-    # these are not already defined in the job script (in which case the option is ignored)
     sbatch_common_opts=""
-    if [ -n "${dry_run_sbatch}" ] && ! ignore_cmdline_opt "--test-only"; then
-        sbatch_common_opts="${sbatch_common_opts} --test-only"
+    if [ -n "${dry_run_sbatch}" ]; then
+        if ignore_cmdline_opt "--test-only"; then
+            log_error_or_info "--test-only already in ${script_file}, skipping cmdline override" "INFO"
+        else
+            sbatch_common_opts="${sbatch_common_opts} --test-only"
+        fi
     fi
 
-    if [ -n "${exclude}" ] && ! ignore_cmdline_opt "--exclude"; then
-        sbatch_common_opts="${sbatch_common_opts} --exclude=${exclude}"
+    if [ -n "${exclude}" ]; then
+        if ignore_cmdline_opt "--exclude"; then
+            log_error_or_info "--exclude already in ${script_file}, skipping cmdline override" "INFO"
+        else
+            sbatch_common_opts="${sbatch_common_opts} --exclude=${exclude}"
+        fi
     fi
 
-    if [ -n "${work_dir}" ] && ! ignore_cmdline_opt "-D"; then
-        sbatch_common_opts="${sbatch_common_opts} -D \"${work_dir}\""
+    if [ -n "${work_dir}" ]; then
+        if ignore_cmdline_opt "-D"; then
+            log_error_or_info "-D already in ${script_file}, skipping cmdline override" "INFO"
+        else
+            sbatch_common_opts="${sbatch_common_opts} -D \"${work_dir}\""
+        fi
     fi
     
-    if [ -n "${out_fname}" ] && ! ignore_cmdline_opt "-o"; then
-        sbatch_common_opts="${sbatch_common_opts} -o ${logs_dir}/${out_fname}"
+    if [ -n "${out_fname}" ]; then
+        if ignore_cmdline_opt "-o"; then
+            log_error_or_info "-o already in ${script_file}, skipping cmdline override" "INFO"
+        else
+            sbatch_common_opts="${sbatch_common_opts} -o ${logs_dir}/${out_fname}"
+        fi
     fi
-    if [ -n "${err_fname}" ] && ! ignore_cmdline_opt "-e"; then
-        sbatch_common_opts="${sbatch_common_opts} -e ${logs_dir}/${err_fname}"
+    if [ -n "${err_fname}" ]; then
+        if ignore_cmdline_opt "-e"; then
+            log_error_or_info "-e already in ${script_file}, skipping cmdline override" "INFO"
+        else
+            sbatch_common_opts="${sbatch_common_opts} -e ${logs_dir}/${err_fname}"
+        fi
     fi
 
     echo "${sbatch_common_opts}"
 }
 
 function help() {
-    echo "Launches a job, one specified compute resource. Execute from within the project directory."
-    echo "Usage: ./launch.sh [--dry-run] [--dry-run-sbatch] [--resource] [--package-manager] [--conda-env-name] [--ntfy] [--workd-dir] [--logs-dir] [--out-fname] [--err-fname] <script.sh>"
-    echo "Options: "
-    echo "  --resource $(generate_options "${HOSTNAMES[@]}")"
-    echo "  --package-manager $(generate_options "${PACKAGE_MANAGERS[@]}")"
-    echo "  --ntfy <true|false>"
-    # TODO(al) complete this
-    echo "Example: "
-    # TODO(al) add examples
+    echo "Usage: ./launch.sh [options] <script.sh>"
+    echo "Launches a job on a compute resource (cluster or local)."
+    echo ""
+    echo "Options:"
+    echo "  --resource $(generate_options "${HOSTNAMES[@]}")        (required)"
+    echo "  --package-manager $(generate_options "${PACKAGE_MANAGERS[@]}")  (required)"
+    echo "  --conda-env-name <name>    Conda environment name (required with conda)"
+    echo "  --dry-run                  Print commands without executing"
+    echo "  --dry-run-sbatch           Run sbatch --test-only (validate job)"
+    echo "  --ntfy                     Send job notifications"
+    echo "  --work-dir <dir>           Working directory (default: current dir)"
+    echo "  --logs-dir <dir>           Log directory (default: slurm/)"
+    echo "  --out-fname <name>         Stdout file name"
+    echo "  --err-fname <name>         Stderr file name"
+    echo "  --exclude <nodes>          Nodes to exclude"
+    echo "  -h, --help                 Show this help"
+    echo ""
+    echo "Examples:"
+    echo "  ./launch.sh --resource Horeka --package-manager uv job.sh"
+    echo "  ./launch.sh --resource Markov --package-manager uv --dry-run job.sh"
 }
 
 
@@ -127,7 +156,7 @@ function help() {
 function construct_sbatch_cmd() {
     _horeka_opts=$1
     _common_opts=$2
-    sbatch_cmd="sbatch --verbose ${_horeka_opts}${_common_opts} ${script_file}"
+    sbatch_cmd="sbatch --verbose ${_horeka_opts} ${_common_opts} ${script_file}"
     echo "$sbatch_cmd"
 }
 
@@ -189,10 +218,22 @@ export conda_env_name
 export work_dir
 
 # compose command
-if [ "$resource" == "horeka" ]; then
-    cmd=$(construct_sbatch_cmd "${horeka_conf}" "${common_opts}")
-else
-    cmd="./${script_file}"
-fi
+resource_lower=$(echo "${resource}" | tr '[:upper:]' '[:lower:]')
+case "${resource_lower}" in
+    horeka)
+        cmd=$(construct_sbatch_cmd "${horeka_conf}" "${common_opts}")
+        ;;
+    local|markov)
+        if [[ "${script_file}" == /* ]]; then
+            cmd="${script_file}"
+        else
+            cmd="./${script_file}"
+        fi
+        ;;
+    *)
+        echo "ERROR: Unknown resource '${resource}'. Supported: ${HOSTNAMES[*]}."
+        exit 1
+        ;;
+esac
 echo "$cmd"
 eval "${cmd}"

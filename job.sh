@@ -7,7 +7,6 @@
 ##### SPECIFY JOBS SPECIFIC SLURM OPTIONS HERE #####
 #SBATCH --gres=gpu:1
 #SBATCH --time=00:10:00
-#SBATCH --test-only
 
 # array MUST start at 0 and end at $total_iterations
 #SBATCH --array 0-3
@@ -20,7 +19,7 @@ deps=("preamble.sh" "postscript.sh" ".env" "runcmd_templates.sh" "helper.sh")
 ntfy=${ntfy:-""}
 
 # Is ntfy set from launcher? 
-if [ -n "${ntfy}" ]; then 
+if [ "${ntfy}" == "true" ]; then 
     deps+=("notify.sh")
 fi
 
@@ -66,7 +65,7 @@ dry_run="${dry_run:=""}"
 
 ##### NOTIFY before starting run #####
 # Send job start notification (only from first array task to avoid duplicates)
-if [ $((SLURM_ARRAY_TASK_ID % SLURM_ARRAY_TASK_COUNT)) -eq 0 ] && [ -n "${ntfy}" ]; then
+if [ $((SLURM_ARRAY_TASK_ID % SLURM_ARRAY_TASK_COUNT)) -eq 0 ] && [ "${ntfy}" == "true" ]; then
     notify "$SLURM_JOB_ID" "$HOSTNAME" "$USER" "RUNNING"
 fi
 
@@ -97,21 +96,20 @@ for seed in "${seeds[@]}"; do
                     echo "TASK number ${SLURM_ARRAY_TASK_ID} of ${SLURM_ARRAY_TASK_COUNT} is responsible for configuration number ${config_number}."
                     build_cmd "${run_cmd}" "$seed" "$env" "$alg" "$critic_type" cmd
 
-                    if [ -n "${dry_run:=""}" ]; then
+                    if [ -n "${dry_run}" ]; then
                         echo "${cmd[*]}"
-                        continue
+                    else
+                        eval "${cmd[*]} &"
+                        running=$((running + 1))
                     fi
-                    eval "${cmd[*]} &"
-                    running=$((running + 1))
-                    sleep 5
                 fi
                 config_number=$((config_number + 1))
 
-                if [ $((running > 0)) ] && [ $((running % n_parallel_jobs)) -eq 0 ];  then
+                if [ "${running}" -gt 0 ] && [ $((running % n_parallel_jobs)) -eq 0 ];  then
                     echo "Running: $running, n_parallel_jobs: $n_parallel_jobs"
                     wait
                 fi
-
+                sleep 1
             done
         done
 	done

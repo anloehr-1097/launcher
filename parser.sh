@@ -61,12 +61,8 @@ function parse_args() {
                 shift
                 ;;
             --ntfy)
-                if [ -z "${2:-}" ] || [[ "$2" == --* ]]; then
-                    echo "Missing value for --ntfy"
-                    exit 1
-                fi
-                ntfy="$2"
-                shift 2
+                ntfy=true
+                shift
                 ;;
             --ntfy=*)
                 ntfy="${1#*=}"
@@ -74,6 +70,7 @@ function parse_args() {
                 ;;
             --work-dir)
                 if [ -z "${2:-}" ] || [[ "$2" == --* ]]; then
+                    work_dir="$(pwd)"
                     shift
                     continue
                 fi
@@ -169,10 +166,6 @@ function parse_args() {
         exit 1
     fi
 
-    if [ -z "$package_manager" ]; then
-        echo "Missing package manager."
-        exit 1
-    fi
 }
 
-export pase_args
+
