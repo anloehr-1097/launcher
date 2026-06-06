@@ -204,18 +204,23 @@ function sanitize_run(){
 
 }
 
+# Parse cmdline args
 parse_args "$@" 
+# checks
 sanitize_run
 common_opts=$(common_sbatch_opts)
 horeka_conf=$(horeka_config)
 
+
 # export Env vars for the sourced job script
+# this is the 'minimal' interface to the job.sh script
+# all these options / vars are only required on the node actually executing the job
 export resource
 export package_manager
 export ntfy
 export dry_run
 export conda_env_name
-export work_dir
+export work_dir  # used when run on local host, not cluster
 
 # compose command
 resource_lower=$(echo "${resource}" | tr '[:upper:]' '[:lower:]')

@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/bash
+#!/usr/bin/bash
 # this is the actual job script which is run by the compute nodes / the local compute resource if given
 # the SBATCH directives are ignored by the local compute node if not slurm manager runs
 
@@ -81,6 +81,12 @@ WANDB_ENABLE="${WANDB_ENABLE:=true}"
 
 if [ -n "${dry_run}" ];then
     WANDB_ENABLE=false
+fi
+
+if [ "${resource:=local}" == "local" ]; then
+    # change work dir - either set in launcher.sh and exported or use pwd
+    cd "${work_dir:-$(pwd)}" || ( log_error_or_info "Working directory ${work_dir} does not exist. Exiting." "ERROR" && exit 1 )
+    log_error_or_info "Working directory: $(pwd)" "INFO"
 fi
 
 # TODO(al) where is this used? save_path="${script_name//[^0-9]/}_${config_number}"
