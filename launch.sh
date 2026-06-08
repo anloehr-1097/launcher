@@ -43,7 +43,7 @@ script_file=""
 conda_env_name=""
 
 work_dir="$(pwd)"
-logs_dir="slurm"
+logs_dir=""
 out_fname=""
 err_fname=""
 exclude=""
@@ -173,6 +173,7 @@ function supported_package_manager() {
 }
 
 function sanitize_run(){
+    logs_dir="${logs_dir:-slurm}"
     if [ ! -d "${work_dir}/${logs_dir}" ]; then
         log_error_or_info "${work_dir}/${logs_dir} not a directory. Creating at ${work_dir}/${logs_dir}" "INFO"
         mkdir -p "${work_dir}/${logs_dir}"
@@ -199,6 +200,8 @@ function sanitize_run(){
 
 }
 
+
+##### EXECTUTION (main) FROM HERE ON #####
 # Parse cmdline args
 parse_args "$@" 
 # checks

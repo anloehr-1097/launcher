@@ -8,6 +8,8 @@
 #SBATCH --gres=gpu:1
 #SBATCH --time=20:00:00
 #SBATCH -D "/home/hk-project-p0024023/dy0518/QuantDistrRL"
+#SBATCH -o slurm/job-%A_%a.out"
+#SBATCH -e slurm/job-%A_%a.err"
 
 
 # array MUST start at 0 and end at $total_iterations
@@ -17,10 +19,9 @@
 script_name="$0"
 
 ##### Dependencies -- check and source #####
-
-echo "Launch dir: ${launch_dir}"
-test -f "${cwd}/preamble.sh" && echo "Preamble found."
-
+# launch_dir is exported from launch.sh
+log_error_or_info "Launch dir: ${launch_dir}" "INFO"
+log_error_or_info "Script name: ${script_name}" "INFO"
 deps=("${launch_dir}/preamble.sh" "${launch_dir}/postscript.sh" ".env" "${launch_dir}/runcmd_templates.sh" "${launch_dir}/helper.sh")
 ntfy=${ntfy:-""}
 
@@ -102,30 +103,30 @@ fi
 declare -A cmd
 
 for env in "${envs[@]}"; do
-	for alg in "${algs[@]}"; do
-		for critic_type in "${critic_types[@]}"; do
-			for seed in "${seeds[@]}"; do
-				# find out which task id is responsible for this run
-				if [ $((config_number % SLURM_ARRAY_TASK_COUNT)) -eq "${SLURM_ARRAY_TASK_ID}" ];then
-					echo "TASK number ${SLURM_ARRAY_TASK_ID} of ${SLURM_ARRAY_TASK_COUNT} is responsible for configuration number ${config_number}."
-					build_cmd "${run_cmd}" "$seed" "$env" "$alg" "$critic_type" cmd
-					if [ -n "${dry_run}" ]; then
-						echo "${cmd[*]}"
-					else
-						eval "${cmd[*]} &"
-						running=$((running + 1))
-					fi
-				fi
-				config_number=$((config_number + 1))
+    for alg in "${algs[@]}"; do
+        for critic_type in "${critic_types[@]}"; do
+            for seed in "${seeds[@]}"; do
+                # find out which task id is responsible for this run -> spread experiments evenly
+                if [ $((config_number % SLURM_ARRAY_TASK_COUNT)) -eq "${SLURM_ARRAY_TASK_ID}" ];then
+                    log_error_or_info "TASK number ${SLURM_ARRAY_TASK_ID} of ${SLURM_ARRAY_TASK_COUNT} is responsible for configuration number ${config_number}." "INFO"
+                    build_cmd "${run_cmd}" "$seed" "$env" "$alg" "$critic_type" cmd
+                    if [ -n "${dry_run}" ]; then
+                        echo "${cmd[*]}"
+                    else
+                        eval "${cmd[*]} &"
+                        running=$((running + 1))
+                    fi
+                fi
+                config_number=$((config_number + 1))
 
-				if [ "${running}" -gt 0 ] && [ $((running % n_parallel_jobs)) -eq 0 ];  then
-					echo "Running: $running, n_parallel_jobs: $n_parallel_jobs"
-					wait
-				fi
-				sleep 1
-			done
-		done
-	done
+                if [ "${running}" -gt 0 ] && [ $((running % n_parallel_jobs)) -eq 0 ];  then
+                    echo "Running: $running, n_parallel_jobs: $n_parallel_jobs"
+                    wait
+                fi
+                sleep 1
+            done
+        done
+    done
 done
 
 
