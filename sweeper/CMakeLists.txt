@@ -19,5 +19,5 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(yaml-cpp)
 
-add_executable(sweeper main.cpp)
-target_link_libraries(sweeper yaml-cpp::yaml-cpp) # The library or executable that require yaml-cpp library
+add_executable(sweeper main.cpp database.cpp)
+target_link_libraries(sweeper yaml-cpp::yaml-cpp sqlite3)

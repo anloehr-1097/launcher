@@ -1,18 +1,13 @@
+#include "database.hpp"
 #include "yaml-cpp/node/detail/iterator_fwd.h"
 #include "yaml-cpp/node/node.h"
 #include "yaml-cpp/node/parse.h"
 #include "yaml-cpp/yaml.h"
 #include <cstddef>
+#include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <iostream>
-#include <map>
-#include <random>
-#include <stdexcept>
-#include <vector>
-
-// Experiment is just a map, Pool a collection of these
-typedef std::map<std::string, std::string> Experiment;
-typedef std::vector<Experiment> ExperimentPool;
 
 class ConfigReader {
   // make sure the refernce passed to the constructor survives the constructor
@@ -75,19 +70,6 @@ public:
   };
 };
 
-class ExperimentSelector {
-  std::mt19937 mt;
-
-public:
-  ExperimentSelector(std::size_t seed) { std::mt19937 mt{}; }
-  Experiment select(const ExperimentPool &pool) {
-    std::uniform_int_distribution<> roll_dice_on_pool{
-        0, static_cast<int>(pool.size() - 1)};
-    auto num = roll_dice_on_pool(mt);
-    return pool[num];
-  }
-};
-
 void print_experiment_pool(const ExperimentPool &pool) {
   std::cout << "\nExperiment pool (" << pool.size() << " experiments):\n";
   for (std::size_t i = 0; i < pool.size(); ++i) {
@@ -111,18 +93,18 @@ int main(int argc, char *argv[]) {
   std::string fpath_candidate =
       "/Users/anlhr/Projects/launcher/sweeper/config.yaml";
 
-  std::string cmd;
-  // check if command line arg provided
-  if (argc == 3) {
-    // for now assume that the argument passed is the file path to yaml
-    fpath_candidate = argv[1];
-    cmd = argv[2];
-  } else {
-    std::cout << "Usage: ";
-    std::cout << argv[0] << " <path_to_yaml_config> <generate | select>"
-              << std::endl;
+  std::srand(std::time(nullptr));
+
+  if (argc < 3) {
+    std::cout << "Usage:\n";
+    std::cout << "  " << argv[0] << " <yaml> generate\n";
+    std::cout << "  " << argv[0]
+              << " <yaml> update \"<config_string>\" <open|running|done>\n";
+    std::cout << "  " << argv[0] << " <yaml> select\n";
     exit(1);
-  };
+  }
+  fpath_candidate = argv[1];
+  std::string cmd = argv[2];
 
   auto fp = std::filesystem::path(fpath_candidate);
   if (!std::filesystem::exists(fp)) {
@@ -133,14 +115,37 @@ int main(int argc, char *argv[]) {
 
   if (cmd.compare("generate") == 0) {
     auto cfreader = ConfigReader(fp);
-    ExperimentSelector exp_select{23};
     auto pool = cfreader.build_grid();
-    print_experiment(exp_select.select(pool));
+    print_experiment_pool(pool);
+
+    std::string db_path = "experiments.db";
+    create_database(db_path);
+    insert_experiments(db_path, pool);
+    std::cout << "\nSaved " << pool.size() << " experiments to " << db_path
+              << "\n";
+  } else if (cmd.compare("update") == 0) {
+    if (argc != 5) {
+      std::cerr << "Usage: " << argv[0]
+                << " <yaml> update \"<config_string>\" <open|running|done>\n";
+      exit(1);
+    }
+    std::string config = argv[3];
+    std::string status = argv[4];
+    if (status != "open" && status != "running" && status != "done") {
+      std::cerr << "Status must be one of: open, running, done\n";
+      exit(1);
+    }
+    update_experiment_status("experiments.db", config, status);
   } else if (cmd.compare("select") == 0) {
-    std::cout << "Selecting Experiment" << std::endl;
+    auto exp = claim_random_experiment("experiments.db");
+    if (exp) {
+      std::cout << "Claimed experiment:\n";
+      for (const auto &[k, v] : *exp) {
+        std::cout << "  " << k << "=" << v << "\n";
+      }
+    }
   } else {
-    std::cerr << "No-op. Provide on of <generate|select> as 2nd argument."
-              << std::endl;
+    std::cerr << "Unknown command: " << cmd << "\n";
     exit(1);
   }
 
