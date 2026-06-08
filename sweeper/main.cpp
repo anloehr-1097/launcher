@@ -81,6 +81,15 @@ void print_experiment_pool(const ExperimentPool &pool) {
   }
 }
 
+void experiment_pool_to_stdout(const ExperimentPool &pool) {
+  for (std::size_t i = 0; i < pool.size(); ++i) {
+    for (const auto &[key, val] : pool[i]) {
+      std::cout << key << "=" << val << " ";
+    }
+    std::cout << "\n";
+  }
+}
+
 void print_experiment(const Experiment &exp) {
   std::cout << "Experiment: " << std::endl;
   for (auto [k, v] : exp) {
@@ -139,12 +148,12 @@ int main(int argc, char *argv[]) {
     }
     update_experiment_status("experiments.db", config, status);
   } else if (cmd.compare("select") == 0) {
-    auto exp = claim_random_experiment("experiments.db");
-    if (exp) {
-      std::cout << "Claimed experiment:\n";
-      for (const auto &[k, v] : *exp) {
-        std::cout << "  " << k << "=" << v << "\n";
-      }
+    std::size_t n = 1;
+    if (argc == 4)
+      n = std::stoul(argv[3]);
+    auto pool = claim_random_experiments("experiments.db", n);
+    if (!pool.empty()) {
+      experiment_pool_to_stdout(pool);
     }
   } else if (cmd.compare("experiment-status") == 0) {
     get_db_status("experiments.db");

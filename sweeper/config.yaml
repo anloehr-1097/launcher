@@ -1,5 +1,8 @@
 ---
- seeds: 3
+ seed:
+   - 1
+   - 2
+   - 3
  envs: 
    - Ant-v3
    - dm_control/humanoid-run

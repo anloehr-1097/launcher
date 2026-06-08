@@ -141,13 +141,15 @@ void update_experiment_status(const std::string &db_path,
   sqlite3_close(db);
 }
 
-std::optional<Experiment> claim_random_experiment(const std::string &db_path) {
+ExperimentPool claim_random_experiments(const std::string &db_path,
+                                        std::size_t count) {
+  ExperimentPool pool;
   sqlite3 *db;
   int rc = sqlite3_open(db_path.c_str(), &db);
   if (rc != SQLITE_OK) {
     std::cerr << "Cannot open database: " << sqlite3_errmsg(db) << std::endl;
     sqlite3_close(db);
-    return std::nullopt;
+    return pool;
   }
 
   // Count open experiments
@@ -158,58 +160,62 @@ std::optional<Experiment> claim_random_experiment(const std::string &db_path) {
   if (rc != SQLITE_OK) {
     std::cerr << "Prepare error: " << sqlite3_errmsg(db) << std::endl;
     sqlite3_close(db);
-    return std::nullopt;
+    return pool;
   }
 
   rc = sqlite3_step(stmt);
-  std::size_t num_open = sqlite3_column_int(stmt, 0);
+  std::size_t num_open = static_cast<std::size_t>(sqlite3_column_int(stmt, 0));
   sqlite3_finalize(stmt);
 
   if (num_open == 0) {
     std::cout << "No open experiments.\n";
     sqlite3_close(db);
-    return std::nullopt;
+    return pool;
   }
 
-  // Pick a random open experiment
-  std::size_t offset = std::rand() % num_open;
-  rc =
-      sqlite3_prepare_v2(db,
-                         "SELECT config FROM experiments WHERE status = 'open' "
-                         "LIMIT 1 OFFSET ?1;",
-                         -1, &stmt, nullptr);
+  if (count > num_open)
+    count = num_open;
+
+  // Pick count random open experiments
+  rc = sqlite3_prepare_v2(
+      db,
+      "SELECT config FROM experiments WHERE status = 'open' ORDER BY RANDOM() "
+      "LIMIT ?1;",
+      -1, &stmt, nullptr);
   if (rc != SQLITE_OK) {
     std::cerr << "Prepare error: " << sqlite3_errmsg(db) << std::endl;
     sqlite3_close(db);
-    return std::nullopt;
+    return pool;
   }
 
-  sqlite3_bind_int64(stmt, 1, static_cast<sqlite3_int64>(offset));
+  sqlite3_bind_int64(stmt, 1, static_cast<sqlite3_int64>(count));
 
-  rc = sqlite3_step(stmt);
-  if (rc != SQLITE_ROW) {
-    std::cerr << "Step error: " << sqlite3_errmsg(db) << std::endl;
-    sqlite3_finalize(stmt);
-    sqlite3_close(db);
-    return std::nullopt;
+  std::vector<std::string> configs;
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    std::string config =
+        reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
+    configs.push_back(config);
+    pool.push_back(parse_config_string(config));
   }
-
-  std::string config =
-      reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
   sqlite3_finalize(stmt);
 
-  // Set its status to 'running'
+  // Update all claimed configs to 'running'
+  sqlite3_exec(db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
   rc = sqlite3_prepare_v2(
       db, "UPDATE experiments SET status = 'running' WHERE config = ?1;", -1,
       &stmt, nullptr);
   if (rc == SQLITE_OK) {
-    sqlite3_bind_text(stmt, 1, config.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_step(stmt);
+    for (const auto &c : configs) {
+      sqlite3_bind_text(stmt, 1, c.c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_step(stmt);
+      sqlite3_reset(stmt);
+    }
     sqlite3_finalize(stmt);
   }
+  sqlite3_exec(db, "COMMIT;", nullptr, nullptr, nullptr);
 
   sqlite3_close(db);
-  return parse_config_string(config);
+  return pool;
 }
 
 void get_db_status(const std::string &db_path) {

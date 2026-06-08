@@ -1,7 +1,6 @@
 #pragma once
 
 #include <map>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -17,5 +16,6 @@ void insert_experiments(const std::string &db_path,
 void update_experiment_status(const std::string &db_path,
                               const std::string &config,
                               const std::string &status);
-std::optional<Experiment> claim_random_experiment(const std::string &db_path);
+ExperimentPool claim_random_experiments(const std::string &db_path,
+                                        std::size_t count = 1);
 void get_db_status(const std::string &db_path);
