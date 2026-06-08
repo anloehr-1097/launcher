@@ -211,3 +211,75 @@ std::optional<Experiment> claim_random_experiment(const std::string &db_path) {
   sqlite3_close(db);
   return parse_config_string(config);
 }
+
+void get_db_status(const std::string &db_path) {
+  sqlite3 *db;
+  int rc = sqlite3_open(db_path.c_str(), &db);
+  if (rc != SQLITE_OK) {
+    std::cerr << "Cannot open database: " << sqlite3_errmsg(db) << std::endl;
+    sqlite3_close(db);
+    return;
+  }
+
+  // Count by status
+  const char *count_sql =
+      "SELECT status, COUNT(*) FROM experiments GROUP BY status ORDER BY "
+      "CASE status WHEN 'open' THEN 0 WHEN 'running' THEN 1 WHEN 'done' THEN 2 "
+      "END;";
+
+  sqlite3_stmt *stmt;
+  rc = sqlite3_prepare_v2(db, count_sql, -1, &stmt, nullptr);
+  if (rc != SQLITE_OK) {
+    std::cerr << "Prepare error: " << sqlite3_errmsg(db) << std::endl;
+    sqlite3_close(db);
+    return;
+  }
+
+  int total = 0;
+  struct StatusCount {
+    std::string status;
+    int count;
+  };
+  std::vector<StatusCount> counts;
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    std::string s =
+        reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
+    int c = sqlite3_column_int(stmt, 1);
+    counts.push_back({s, c});
+    total += c;
+  }
+  sqlite3_finalize(stmt);
+
+  std::cout << "\nDatabase: " << db_path << " (" << total << " experiments)\n";
+
+  for (const auto &entry : {"open", "running", "done"}) {
+    // Find matching count
+    int cnt = 0;
+    for (const auto &c : counts) {
+      if (c.status == entry) {
+        cnt = c.count;
+        break;
+      }
+    }
+
+    std::cout << "\n--- " << entry << " (" << cnt << ") ---\n";
+
+    std::string sel = "SELECT config FROM experiments WHERE status = ?1 "
+                      "ORDER BY id;";
+    rc = sqlite3_prepare_v2(db, sel.c_str(), -1, &stmt, nullptr);
+    if (rc != SQLITE_OK)
+      continue;
+
+    sqlite3_bind_text(stmt, 1, entry, -1, SQLITE_STATIC);
+
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+      std::string config =
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
+      std::cout << "  " << config << "\n";
+    }
+    sqlite3_finalize(stmt);
+  }
+
+  sqlite3_close(db);
+}

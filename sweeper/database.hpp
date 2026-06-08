@@ -18,3 +18,4 @@ void update_experiment_status(const std::string &db_path,
                               const std::string &config,
                               const std::string &status);
 std::optional<Experiment> claim_random_experiment(const std::string &db_path);
+void get_db_status(const std::string &db_path);

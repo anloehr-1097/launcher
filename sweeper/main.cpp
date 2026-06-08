@@ -101,6 +101,8 @@ int main(int argc, char *argv[]) {
     std::cout << "  " << argv[0]
               << " <yaml> update \"<config_string>\" <open|running|done>\n";
     std::cout << "  " << argv[0] << " <yaml> select\n";
+    std::cout << "  " << argv[0] << " <yaml> experiment-status\n";
+    std::cout << "  " << argv[0] << " <yaml> select\n";
     exit(1);
   }
   fpath_candidate = argv[1];
@@ -144,7 +146,11 @@ int main(int argc, char *argv[]) {
         std::cout << "  " << k << "=" << v << "\n";
       }
     }
-  } else {
+  } else if (cmd.compare("experiment-status") == 0) {
+    get_db_status("experiments.db");
+  }
+
+  else {
     std::cerr << "Unknown command: " << cmd << "\n";
     exit(1);
   }
