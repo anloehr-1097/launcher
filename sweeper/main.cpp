@@ -9,7 +9,7 @@
 #include <random>
 #include <vector>
 
-// Experiment is just a map
+// Experiment is just a map, Pool a collection of these
 typedef std::map<std::string, std::string> Experiment;
 typedef std::vector<Experiment> ExperimentPool;
 
@@ -87,6 +87,24 @@ public:
   }
 };
 
+void print_experiment_pool(const ExperimentPool &pool) {
+  std::cout << "\nExperiment pool (" << pool.size() << " experiments):\n";
+  for (std::size_t i = 0; i < pool.size(); ++i) {
+    std::cout << "  [" << i << "] ";
+    for (const auto &[key, val] : pool[i]) {
+      std::cout << key << "=" << val << " ";
+    }
+    std::cout << "\n";
+  }
+}
+
+void print_experiment(const Experiment &exp) {
+  std::cout << "Experiment: " << std::endl;
+  for (auto [k, v] : exp) {
+    std::cout << k << ": " << v << std::endl;
+  }
+}
+
 int main(int argc, char *argv[]) {
 
   std::string fpath_candidate =
@@ -96,11 +114,13 @@ int main(int argc, char *argv[]) {
   if (argc > 1) {
     // for now assume that the argument passed is the file path to yaml
     fpath_candidate = argv[1];
-    std::cout << fpath_candidate << std::endl;
+  } else {
+    std::cout << "Usage: ";
+    std::cout << argv[0] << " <path_to_yaml_config>" << std::endl;
+    exit(1);
   };
 
   auto fp = std::filesystem::path(fpath_candidate);
-
   if (!std::filesystem::exists(fp)) {
     std::cerr << "Filepath " << fpath_candidate << " does not exist. Exiting."
               << std::endl;
@@ -108,23 +128,10 @@ int main(int argc, char *argv[]) {
   }
 
   auto cfreader = ConfigReader(fp);
-  cfreader.print();
   auto pool = cfreader.build_grid();
+  ExperimentSelector exp_select{23};
 
-  std::cout << "\nExperiment pool (" << pool.size() << " experiments):\n";
-  for (std::size_t i = 0; i < pool.size(); ++i) {
-    std::cout << "  [" << i << "] ";
-    for (const auto &[key, val] : pool[i]) {
-      std::cout << key << "=" << val << " ";
-    }
-    std::cout << "\n";
-  }
-  ExperimentSelector exp_select{1};
-  Experiment exp = exp_select.select(pool);
-  std::cout << "Selected Experiment: " << std::endl;
-  for (auto [k, v] : exp) {
-    std::cout << k << ": " << v << std::endl;
-  }
+  print_experiment(exp_select.select(pool));
 
   return 0;
 }
