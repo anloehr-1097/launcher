@@ -7,6 +7,7 @@
 #include <iostream>
 #include <map>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 // Experiment is just a map, Pool a collection of these
@@ -110,13 +111,16 @@ int main(int argc, char *argv[]) {
   std::string fpath_candidate =
       "/Users/anlhr/Projects/launcher/sweeper/config.yaml";
 
+  std::string cmd;
   // check if command line arg provided
-  if (argc > 1) {
+  if (argc == 3) {
     // for now assume that the argument passed is the file path to yaml
     fpath_candidate = argv[1];
+    cmd = argv[2];
   } else {
     std::cout << "Usage: ";
-    std::cout << argv[0] << " <path_to_yaml_config>" << std::endl;
+    std::cout << argv[0] << " <path_to_yaml_config> <generate | select>"
+              << std::endl;
     exit(1);
   };
 
@@ -125,13 +129,20 @@ int main(int argc, char *argv[]) {
     std::cerr << "Filepath " << fpath_candidate << " does not exist. Exiting."
               << std::endl;
     exit(1);
+  };
+
+  if (cmd.compare("generate") == 0) {
+    auto cfreader = ConfigReader(fp);
+    ExperimentSelector exp_select{23};
+    auto pool = cfreader.build_grid();
+    print_experiment(exp_select.select(pool));
+  } else if (cmd.compare("select") == 0) {
+    std::cout << "Selecting Experiment" << std::endl;
+  } else {
+    std::cerr << "No-op. Provide on of <generate|select> as 2nd argument."
+              << std::endl;
+    exit(1);
   }
-
-  auto cfreader = ConfigReader(fp);
-  auto pool = cfreader.build_grid();
-  ExperimentSelector exp_select{23};
-
-  print_experiment(exp_select.select(pool));
 
   return 0;
 }
