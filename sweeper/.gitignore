@@ -1,0 +1,5 @@
+build/
+.cache/
+*~
+*.~undo-tree~
+compile_commands.json
