@@ -15,13 +15,19 @@
 # array MUST start at 0 and end at $total_iterations
 #SBATCH --array 0-3
 
+
+
 ##### script name #####
 script_name="$0"
 
-##### Dependencies -- check and source #####
-# launch_dir is exported from launch.sh
+##### Logging basic config #####
 log_error_or_info "Launch dir: ${launch_dir}" "INFO"
 log_error_or_info "Script name: ${script_name}" "INFO"
+log_error_or_info "SLURM_ARRAY_TASK_ID: ${SLURM_ARRAY_TASK_ID}" "INFO"
+log_error_or_info "SLURM_ARRAY_TASK_COUNT: ${SLURM_ARRAY_TASK_COUNT}" "INFO"
+
+##### Dependencies -- check and source #####
+# launch_dir is exported from launch.sh
 deps=("${launch_dir}/preamble.sh" "${launch_dir}/postscript.sh" ".env" "${launch_dir}/runcmd_templates.sh" "${launch_dir}/helper.sh")
 ntfy=${ntfy:-""}
 
