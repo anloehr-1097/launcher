@@ -6,11 +6,6 @@
 #                                                                             # 
 ###############################################################################
 
-
-##### ASSUMPTIONS #####
-# 1. The launch script lies at the root level of the project
-# 2. The job script, if invoked locally, inherits the 
-
 # Dependencies:
 if [ ! -f parser.sh ]; then
     echo "ERROR: 'parser.sh' not available. Exiting."
@@ -211,6 +206,7 @@ sanitize_run
 common_opts=$(common_sbatch_opts)
 horeka_conf=$(horeka_config)
 
+launch_dir="$(dirname "$(realpath "${0}")")"
 
 # export Env vars for the sourced job script
 # this is the 'minimal' interface to the job.sh script
@@ -221,6 +217,7 @@ export ntfy
 export dry_run
 export conda_env_name
 export work_dir  # used when run on local host, not cluster
+export launch_dir
 
 # compose command
 resource_lower=$(echo "${resource}" | tr '[:upper:]' '[:lower:]')

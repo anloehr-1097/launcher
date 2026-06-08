@@ -1,4 +1,4 @@
-#!/usr/bin/bash
+#!/usr/bin/env bash
 # this is the actual job script which is run by the compute nodes / the local compute resource if given
 # the SBATCH directives are ignored by the local compute node if not slurm manager runs
 
@@ -6,7 +6,9 @@
 
 ##### SPECIFY JOBS SPECIFIC SLURM OPTIONS HERE #####
 #SBATCH --gres=gpu:1
-#SBATCH --time=00:10:00
+#SBATCH --time=20:00:00
+#SBATCH -D "/home/hk-project-p0024023/dy0518/QuantDistrRL"
+
 
 # array MUST start at 0 and end at $total_iterations
 #SBATCH --array 0-3
@@ -15,7 +17,11 @@
 script_name="$0"
 
 ##### Dependencies -- check and source #####
-deps=("preamble.sh" "postscript.sh" ".env" "runcmd_templates.sh" "helper.sh")
+
+echo "Launch dir: ${launch_dir}"
+test -f "${cwd}/preamble.sh" && echo "Preamble found."
+
+deps=("${launch_dir}/preamble.sh" "${launch_dir}/postscript.sh" ".env" "${launch_dir}/runcmd_templates.sh" "${launch_dir}/helper.sh")
 ntfy=${ntfy:-""}
 
 # Is ntfy set from launcher? 
@@ -54,12 +60,14 @@ SLURM_ARRAY_TASK_COUNT="${SLURM_ARRAY_TASK_COUNT:-1}"
 
 ##### USER CONFIG OPTIONS #####
 # TODO(al) make configurable probably rather in launcher than in job template
-n_parallel_jobs=4  # max number of paralell python processes / experiments per job array entry
+n_parallel_jobs=2  # max number of paralell python processes / experiments per job array entry
 total_iterations=4
-num_seeds=4
-algs=("dime" "crossq")
-critic_types=("distr_categorical" "distr_quantile" "conventional")
-envs=("dm_control/humanoid-stand" "Ant-v3" "dm_control/humanoid-run")  # Replace with actual environment names
+num_seeds=3
+algs=("dime")
+critic_types=("distr_quantile" "conventional")
+# envs=("dm_control/humanoid-stand" "Ant-v3" "dm_control/humanoid-run")  # Replace with actual environment names
+envs=("Ant-v3" "dm_control/humanoid-run")  # Replace with actual environment names
+
 seeds=$(seq "${num_seeds}")
 dry_run="${dry_run:=""}"
 
@@ -93,30 +101,30 @@ fi
 # TODO(al) Create configuration table and read that in the for loop
 declare -A cmd
 
-for seed in "${seeds[@]}"; do
-	for env in "${envs[@]}"; do
-        for alg in "${algs[@]}"; do
-            for critic_type in "${critic_types[@]}"; do
-                # find out which task id is responsible for this run
-                if [ $((config_number % SLURM_ARRAY_TASK_COUNT)) -eq "${SLURM_ARRAY_TASK_ID}" ];then
-                    echo "TASK number ${SLURM_ARRAY_TASK_ID} of ${SLURM_ARRAY_TASK_COUNT} is responsible for configuration number ${config_number}."
-                    build_cmd "${run_cmd}" "$seed" "$env" "$alg" "$critic_type" cmd
-                    if [ -n "${dry_run}" ]; then
-                        echo "${cmd[*]}"
-                    else
-                        eval "${cmd[*]} &"
-                        running=$((running + 1))
-                    fi
-                fi
-                config_number=$((config_number + 1))
+for env in "${envs[@]}"; do
+	for alg in "${algs[@]}"; do
+		for critic_type in "${critic_types[@]}"; do
+			for seed in "${seeds[@]}"; do
+				# find out which task id is responsible for this run
+				if [ $((config_number % SLURM_ARRAY_TASK_COUNT)) -eq "${SLURM_ARRAY_TASK_ID}" ];then
+					echo "TASK number ${SLURM_ARRAY_TASK_ID} of ${SLURM_ARRAY_TASK_COUNT} is responsible for configuration number ${config_number}."
+					build_cmd "${run_cmd}" "$seed" "$env" "$alg" "$critic_type" cmd
+					if [ -n "${dry_run}" ]; then
+						echo "${cmd[*]}"
+					else
+						eval "${cmd[*]} &"
+						running=$((running + 1))
+					fi
+				fi
+				config_number=$((config_number + 1))
 
-                if [ "${running}" -gt 0 ] && [ $((running % n_parallel_jobs)) -eq 0 ];  then
-                    echo "Running: $running, n_parallel_jobs: $n_parallel_jobs"
-                    wait
-                fi
-                sleep 1
-            done
-        done
+				if [ "${running}" -gt 0 ] && [ $((running % n_parallel_jobs)) -eq 0 ];  then
+					echo "Running: $running, n_parallel_jobs: $n_parallel_jobs"
+					wait
+				fi
+				sleep 1
+			done
+		done
 	done
 done
 
