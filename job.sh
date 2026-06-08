@@ -8,8 +8,8 @@
 #SBATCH --gres=gpu:1
 #SBATCH --time=20:00:00
 #SBATCH -D "/home/hk-project-p0024023/dy0518/QuantDistrRL"
-#SBATCH -o slurm/job-%A_%a.out"
-#SBATCH -e slurm/job-%A_%a.err"
+#SBATCH -o "slurm/job-%A_%a.out"
+#SBATCH -e "slurm/job-%A_%a.err"
 
 
 # array MUST start at 0 and end at $total_iterations
